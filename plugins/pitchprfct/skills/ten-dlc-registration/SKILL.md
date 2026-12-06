@@ -44,6 +44,14 @@ went through.
 
 ## Step 1: brand
 
+- Optional pre-registration draft & website compliance scan:
+  - Save or resume an in-progress brand draft with `ten_dlc_brand_drafts_get`,
+    `ten_dlc_brand_drafts_upsert`, and `ten_dlc_brand_drafts_delete`.
+  - Pre-check the business website for opt-in disclosures, privacy policy, and
+    SMS terms with `website_compliance_enqueue_scan` (passing a registered
+    `brandId`, inline `brandDetails`, or relying on the saved brand draft), then
+    poll `website_compliance_get_scan_status` (and answer "needs_pages" pauses
+    via `website_compliance_submit_missing_pages`).
 - Get the allowed values first:
   `ten_dlc_reference_get_enums` with `entityTypes`, `verticals` and
   `brandRelationships`.

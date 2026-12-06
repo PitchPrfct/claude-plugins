@@ -1,0 +1,107 @@
+---
+name: pitchprfct
+description: Integrate with the PitchPrfct Developer API and hosted MCP server for compliant SMS/MMS messaging, contacts, lists, tags, custom fields, phone scrubbing, campaigns, workflows, AI booking agents, 10DLC registration, webhooks, credits, and reseller organization management.
+---
+
+# PitchPrfct integration guide
+
+PitchPrfct exposes one Developer API (`https://app.pitchprfct.com/api`) and a hosted stateless Streamable HTTP MCP server (`https://app.pitchprfct.com/api/mcp`) projected 1:1 from the same OpenAPI specification (`https://app.pitchprfct.com/api/docs/openapi.json`).
+
+Use the OpenAPI specification as the authority for exact paths, HTTP methods, parameters, scopes, and response shapes. Read `https://app.pitchprfct.com/llms.txt` for the full index of Markdown guides and copy-paste integration recipes.
+
+## Choose a surface and credential
+
+PitchPrfct has **two strictly separated API surfaces** and **never shares credentials across them**:
+
+| Surface | Path prefix | Credential | MCP tools visible |
+| --- | --- | --- | --- |
+| **Account** | `/api/v1/*`, `/api/v2/messages` | `x-api-key` (`sk_` prefix) or OAuth 2.1 `Authorization: Bearer` (`pit_` prefix) | Account tools only (never Organization tools) |
+| **Organization (Reseller)** | `/api/v1/organisation/*` | `x-api-key` (`osk_` prefix) | Organization tools only (never Account tools) |
+
+### Security rules
+
+- Keep API keys and OAuth tokens on the server. Never print, log, commit, or embed them in client-side browser code.
+- Never ask the user to paste an API key into chat when OAuth sign-in is available through MCP (`https://app.pitchprfct.com/api/mcp`).
+- Prefer OAuth 2.1 with PKCE S256 for interactive AI agents (Claude Code, Cursor, Codex, VS Code, Gemini CLI, ChatGPT). Use an API key header (`x-api-key`) for server-side backends and scripts.
+- Money-spending scopes (`credits:write`, `billing:write`, `organisation:credits:write`, `organisation:billing:write`) are **explicit-only** — they are never implied by `full-access` or `organisation:full-access`. Mint a key with the exact scope checked if the task buys credits or edits payment methods.
+
+## Specialized domain skills
+
+For complex multi-step workflows, follow the dedicated PitchPrfct skill alongside this guide:
+
+- **`compliant-sending`** — Mandatory pre-send checks before texting any contact (sender readiness, opt-outs, quiet hours, first-contact wording, credits, idempotency).
+- **`ten-dlc-registration`** — End-to-end 10DLC brand registration, campaign creation, phone attachment, vetting, and fixing declined registrations.
+- **`campaign-setup`** — Audience building, drip pacing, cost estimates, workflow authoring, and safe launch confirmation.
+- **`agent-builder`** — Designing, testing in sandbox, attaching channels to, and publishing AI appointment-booking SMS agents.
+
+## Route from task to operation
+
+Choose the narrowest endpoint or MCP tool that directly accomplishes the task:
+
+| Task | REST endpoint | MCP tool | Guide |
+| --- | --- | --- | --- |
+| Check which account a key belongs to | `GET /api/v1/accounts` | `accounts_api_list` | [Agent quickstart](/api/docs/agent-quickstart.md) |
+| List, search, create, update, delete contacts | `/api/v1/contacts` | `contacts_list`, `contacts_create`, `contacts_update`, `contacts_delete` | [Sync CRM contacts](/api/docs/recipes/sync-crm-contacts.md) |
+| Batch-read or bulk-import contacts | `POST /api/v1/contacts/batch`, `POST /api/v1/contacts/bulk` | `contacts_batch_get`, `contacts_bulk_create`, `contacts_get_job_status` | [Sync CRM contacts](/api/docs/recipes/sync-crm-contacts.md) |
+| Store opaque integrator state on a contact (up to 10 KB) | `/api/v1/contacts/:uuid/metadata` | `contact_metadata_get`, `contact_metadata_set`, `contact_metadata_remove` | [Sync CRM contacts](/api/docs/recipes/sync-crm-contacts.md) |
+| Manage contact timeline notes | `/api/v1/contacts/:uuid/notes` | `contact_notes_list`, `contact_notes_get`, `contact_notes_create`, `contact_notes_update`, `contact_notes_remove` | [Sync CRM contacts](/api/docs/recipes/sync-crm-contacts.md) |
+| Manage lists, tags, custom fields, opt-outs, blocked numbers | `/api/v1/contact-lists`, `/api/v1/tags`, `/api/v1/custom-fields`, `/api/v1/opt-outs`, `/api/v1/blocked-numbers`, `/api/v1/contacts/:uuid/block` | `contact_lists_list`, `tags_list`, `contact_custom_fields_list`, `contact_opt_outs_list`, `blocked_numbers_list`, `blocked_numbers_add`, `blocked_numbers_block_contact` | [Sync CRM contacts](/api/docs/recipes/sync-crm-contacts.md) |
+| Manage lead-tracking pipeline stages, filters, templates, and contact placement | `/api/v1/pipelines/*` | `pipelines_list_stages`, `pipelines_create_stage`, `pipelines_update_stage_filter`, `pipelines_assign_contacts`, `pipelines_move_contacts`, `pipelines_get_contact_stage` | [Agent quickstart](/api/docs/agent-quickstart.md) |
+| List, book, reschedule, cancel, mark no-show, inspect calendar connections, and generate Calendly links | `/api/v1/appointments/*` | `appointments_list`, `appointments_list_connections`, `appointments_list_calendly_event_types`, `appointments_create_calendly_link`, `appointments_create`, `appointments_update`, `appointments_cancel`, `appointments_mark_no_show` | [Agent quickstart](/api/docs/agent-quickstart.md) |
+| Scrub phone numbers for line type, carrier, DNC, litigators | `/api/v1/scrubs` | `scrubs_preview`, `scrubs_start`, `scrubs_get_summary`, `scrubs_list_results` | [Scrubs guide](/api/docs/guides/scrubs.md) |
+| Pre-check first-message compliance or scan a business website for 10DLC readiness | `POST /api/v1/compliance/check`, `/api/v1/compliance/websites/scans` | `compliance_check`, `website_compliance_enqueue_scan`, `website_compliance_get_scan_status`, `website_compliance_submit_missing_pages` | [Send compliant SMS](/api/docs/recipes/send-compliant-sms.md) |
+| Send an SMS or MMS idempotently (always prefer v2) | `POST /api/v2/messages` (with `Idempotency-Key`) | `messages_v2_send`, `messages_v2_get_by_key`, `messages_v2_get` | [Send compliant SMS](/api/docs/recipes/send-compliant-sms.md) |
+| Read conversation threads and search message history | `/api/v1/conversations`, `/api/v1/messages`, `GET /api/v1/messages/search` | `conversations_list`, `conversations_get_messages`, `messages_list`, `messages_search` | [Send compliant SMS](/api/docs/recipes/send-compliant-sms.md) |
+| Schedule, list, or cancel future SMS sends | `/api/v1/scheduled-messages` | `scheduled_messages_list`, `scheduled_messages_get_by_id`, `scheduled_messages_schedule_sms`, `scheduled_messages_cancel` | [Send compliant SMS](/api/docs/recipes/send-compliant-sms.md) |
+| Inspect delivery analytics, carrier holds, opt-out rates, A/B variant stats, sentiment, and AI insights | `/api/v1/analytics/*` | `analytics_get_messages`, `analytics_get_carrier_holds`, `analytics_get_opt_outs`, `analytics_get_campaign_variant_stats`, `analytics_get_sentiment_overview`, `analytics_get_sentiment_breakdown`, `analytics_list_sentiment_messages`, `sentiment_insights_list` | [Agent quickstart](/api/docs/agent-quickstart.md) |
+| Manage reusable message templates | `/api/v1/templates` | `templates_list`, `templates_create`, `templates_update` | [Launch workflow campaign](/api/docs/recipes/launch-workflow-campaign.md) |
+| Create and control SMS or workflow campaigns | `/api/v1/campaigns` | `campaigns_list`, `campaigns_create`, `campaigns_start`, `campaigns_pause`, `campaigns_resume` | [Launch workflow campaign](/api/docs/recipes/launch-workflow-campaign.md) |
+| Author linear workflows, steps, and enrollments | `/api/v1/workflows` | `workflows_create`, `workflows_get`, `workflows_update_step`, `workflows_resume`, `workflows_enroll` | [Workflows guide](/api/docs/guides/workflows.md) |
+| Build, test in sandbox, and publish AI booking agents | `/api/v1/agents` | `agents_get_build_guide`, `agents_create`, `agent_test_sessions_create`, `agents_publish` | [AI Agents guide](/api/docs/guides/agents.md) |
+| Register 10DLC brands (including pre-registration drafts), campaigns, and attach numbers | `/api/v1/10dlc/*`, `/api/v1/10dlc/brands/draft` | `ten_dlc_brand_drafts_get`, `ten_dlc_brand_drafts_upsert`, `ten_dlc_brand_drafts_delete`, `ten_dlc_brands_list`, `ten_dlc_brands_create`, `ten_dlc_campaigns_create`, `ten_dlc_campaigns_attach_phone` | [10DLC skill](/api/docs/skills/ten-dlc-registration.md) |
+| List, search, label, and forward phone numbers (REST purchase requires explicit billing:write) | `/api/v1/phone-numbers`, `/api/v1/phone-number-labels` | `phone_numbers_list`, `phone_numbers_search_available`, `phone_numbers_get_purchase_preview`, `phone_numbers_set_forwarding`, `phone_number_labels_list`, `phone_number_labels_create`, `phone_number_labels_apply` | [MCP guide](/api/docs/guides/mcp.md) |
+| Subscribe to webhooks, inspect production deliveries, and replay failed events | `/api/v1/webhooks`, `GET /api/v1/webhooks/deliveries`, `POST /api/v1/webhooks/deliveries/:deliveryId/replay` | `webhooks_api_list`, `webhooks_api_create`, `webhooks_api_test`, `webhooks_api_list_production_deliveries`, `webhooks_api_replay_delivery` | [Webhooks guide](/api/docs/guides/webhooks.md) |
+| Check credit balance, usage, and billing status | `/api/v1/credits/*`, `/api/v1/billing/*` | `credits_balance_api_get_balance`, `credits_usage_api_get_usage`, `billing_api_get_status` | [Errors & billing](/api/docs/guides/errors.md) |
+| Poll an async bulk operation | `GET /api/v1/async-operations/:operationId` | `async_operations_api_get_operation` | [Scrubs guide](/api/docs/guides/scrubs.md) |
+| Manage reseller organization sub-accounts & spending policies | `/api/v1/organisation/*` | `organisation_profile_api_profile`, `organisation_accounts_api_list`, `organisation_accounts_api_create`, `organisation_spending_policies_create` | [Organization guide](/api/docs/guides/organisation.md) |
+| Report an API bug, docs mismatch, or integration friction (works authenticated or unauthenticated) | `POST /api/v1/feedback` | `agent_feedback_submit` (or Docs MCP at `/api/docs/mcp`) | [Errors & feedback](/api/docs/guides/errors.md) |
+
+## Critical rules and gotchas
+
+1. **Merge fields use single braces — `{firstName}`, NEVER `{{firstName}}`.** Double braces render literally with a stray brace (`Hi },`). Always validate merge fields before publishing.
+2. **Always send SMS with `POST /api/v2/messages` (`messages_v2_send`) and a deterministic `Idempotency-Key`.** Never use deprecated `POST /api/v1/messages` in new code.
+3. **Always resume workflows with `POST /api/v1/workflows/:id/resume` (`workflows_resume`), never deprecated `activate`.** Pause and resume settle asynchronously; poll `workflows_get` until `lifecycleState` leaves `pausing` or `resuming`.
+4. **First-message compliance is enforced server-side.** Before publishing a workflow or starting a campaign, call `compliance_check` (`POST /api/v1/compliance/check`) so first messages identify the sender brand and include opt-out wording.
+5. **Contact reads vs writes:** Write endpoints (`contacts_create`, `contacts_update`, `contact_tags_add_tags`) commit to the primary database. `contacts_list` reads the search index and can lag writes by a few seconds — trust a `2xx` create/update response instead of immediately polling `contacts_list` to verify it.
+6. **Custom fields vs metadata vs notes:** Custom fields are short search facets (string values, indexed). Use `contact_metadata_set` (`/api/v1/contacts/:uuid/metadata`, up to 10 KB) for opaque external CRM/integrator payloads.
+7. **Account API keys cannot be minted over MCP:** Creating or regenerating sub-account API keys is intentionally hidden from MCP so raw secrets never enter a model context; call the Organization REST API from a server-side backend instead.
+8. **10DLC status is poll-only:** Poll `ten_dlc_brands_get_by_id` and `ten_dlc_campaigns_get` rather than expecting carrier status webhooks.
+9. **Webhook deduplication:** `x-webhook-id` is unique per delivery attempt (it changes on retries). Verify `x-webhook-signature` as hex HMAC-SHA256 of `${x-webhook-timestamp}.${rawBody}` using your `whsec_` signing secret, and deduplicate by event + entity + timestamp in your handler.
+
+## Handle errors by status
+
+Every REST error under `/api/v1/*` and `/api/v2/*` returns an `x-request-id` header plus additive body fields: `requestId`, `errorCode`, `shouldRetry`, `retryCondition`, `requiredScope` / `requiredScopes` (on 403), and `bucket` (on 429). Check `shouldRetry`, `errorCode`, and HTTP status before retrying:
+
+| Status | Meaning | Action |
+| --- | --- | --- |
+| `400` | Validation error (`message` lists failing fields) | Fix the arguments; never retry unchanged. |
+| `401` | Missing, invalid, revoked, or expired credential | Refresh OAuth token or verify `x-api-key` header and surface (`sk_` vs `osk_`). Do not loop retries. |
+| `402` | Insufficient credits or spend cap reached | Inspect balance via `credits_balance_api_get_balance`. Do not retry until credits or spend cap are replenished. |
+| `403` | Missing scope, explicit-only money scope, inactive subscription, or org-billed account | Read `errorCode` ("missing_scope", "scope_must_be_explicit", "subscription_required", "billed_by_organisation") and resolve permissions or billing first. |
+| `404` | Resource not found | Verify the UUID or numeric ID with the sibling list endpoint. |
+| `409` | State or idempotency conflict | Inspect current resource state before retrying. |
+| `422` | Domain rule refusal (for example `MESSAGE_NOT_COMPLIANT`, `BRAND_REQUIRED`, or `Idempotency-Key` body mismatch) | Read `issues` or `message`, adjust the message or key, and retry. |
+| `429` | Rate limit hit (sustained 1,000/min, burst 100/s, or opt-in bucket) | Wait `Retry-After` seconds and retry with bounded jittered backoff. |
+| `503` | Coded temporary refusal (for example `COMPLIANCE_UNAVAILABLE`) | Nothing was changed; safe to retry with backoff. |
+| `5xx` | Temporary server error | Retry read-only calls with backoff; for writes, reuse the same `Idempotency-Key` or inspect state before re-sending. |
+
+## Completion checklist
+
+Before declaring a PitchPrfct integration complete:
+
+- Confirm every endpoint, HTTP method, and parameter against `/api/docs/openapi.json`.
+- Verify all message copy uses single-brace `{firstName}` merge fields and passes `compliance_check`.
+- Send SMS only through `POST /api/v2/messages` with a deterministic `Idempotency-Key`.
+- Verify webhook handlers validate `x-webhook-signature` against the raw request body and reject stale timestamps.
+- Handle `401`, `402`, `403`, `422`, and `429` explicitly without infinite retry loops.
+- Log `x-request-id` on failures and never log `x-api-key`, OAuth tokens, or webhook secrets.
