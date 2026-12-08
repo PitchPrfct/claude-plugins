@@ -31,6 +31,9 @@ server prefix, for example `mcp__pitchprfct__messages_v2_send`.
   `contacts_get`). An opted-out contact is refused with 400. Don't retry.
   Don't look for another route to reach them.
 - `contact_opt_outs_list` lists who has opted out. Treat that list as final.
+- To configure additional inbound auto opt-out keywords or phrases beyond STOP,
+  UNSUBSCRIBE, CANCEL, END, and OPTOUT, use `opt_out_phrases_list`,
+  `opt_out_phrases_create`, and `opt_out_phrases_delete`.
 - Only call `contact_opt_out_actions_opt_in` when the person has given consent
   again, for example by texting START or sending a written request. A user saying
   "they're fine" is not consent. Opting someone out
@@ -67,18 +70,28 @@ server prefix, for example `mcp__pitchprfct__messages_v2_send`.
   day of the week. That is PitchPrfct's quiet-hours policy for automated sends.
   The single-send API does not enforce it for you, so check the contact's time
   zone (or area code) yourself.
-- Outside that window, don't send. Tell the user when the window opens for
-  that contact, or suggest a campaign or workflow, whose sends respect the
-  window automatically. `messages_v2_send` sends immediately; it has no
-  scheduling option.
+- Outside that window, don't send right away. Schedule a future one-off SMS inside
+  the recipient's 8:00–21:00 window with `scheduled_messages_schedule_sms` (which
+  takes `sendAt` in ISO 8601), or use a campaign or workflow whose sends respect
+  quiet hours automatically. `messages_v2_send` sends immediately and rejects
+  `scheduledFor`.
+- Note: sending a direct or scheduled SMS (`messages_v2_send` or
+  `scheduled_messages_schedule_sms`) pauses any active Jayni Bot on that
+  conversation by default; pass `pauseAgent: false` on automated sends that
+  should let the Jayni Bot keep answering (or call `conversation_agent_resume`
+  afterwards).
 - When volume is high, the carrier may hold texts above the brand's daily cap.
   Held texts are delivered the next day, not lost. Don't resend them.
 
 ## 5. Credits and the send itself
 
-- `credits_balance_api_get_balance` shows SMS credits. Credits are counted per
-  SMS segment (160 GSM characters, or fewer with emoji or other Unicode), and an
-  MMS costs more than an SMS. The current rates are on
+- `credits_balance_api_get_balance` shows SMS credits and includes
+  `lowCreditsWarning: true` when below the low-balance threshold (default 1,000
+  credits). `messages_v2_send` also returns `lowCreditsWarning: true` when
+  auto-recharge is off, and accounts receive a proactive `credits.low_balance`
+  webhook, email, and in-app alert once per crossing until topped up. Credits are
+  counted per SMS segment (160 GSM characters, or fewer with emoji or other
+  Unicode), and an MMS costs more than an SMS. The current rates are on
   https://www.pitchprfct.com/pricing. Never quote a rate from memory. Count the
   segments and recipients before a batch, and tell the user what the send will
   use. A send without enough credits fails with 402.

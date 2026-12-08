@@ -1,11 +1,12 @@
 ---
 name: agent-builder
-description: Use when the user wants an AI agent on PitchPrfct that answers contacts by SMS on its own, such as building, editing, testing or publishing an appointment-booking agent, attaching it to phone numbers, workflows or campaigns, or following and taking over the conversations it handles. Covers readiness checks, the setup interview, writing the persona, instructions and qualifying questions, the proposal shown before anything is created, test conversations, a confirmed go-live and what to watch afterwards.
+description: Use when the user wants a Jayni Bot (an AI agent) on PitchPrfct that answers contacts by SMS on its own, such as building, editing, testing or publishing an appointment-booking agent, attaching it to phone numbers, workflows or campaigns, or following and taking over the conversations it handles. Covers readiness checks, the setup interview, writing the persona, instructions and qualifying questions, the proposal shown before anything is created, test conversations, a confirmed go-live and what to watch afterwards.
 ---
 
 # Agent builder
 
-An AI agent texts real contacts without a person typing. Once it is published
+A Jayni Bot texts real contacts without a person typing. In the API and the MCP
+tools a Jayni Bot is called an agent. Once it is published
 and has a channel (a phone number, a workflow or an SMS campaign), it answers
 the contacts who text that number or reply to that workflow or campaign: it
 asks its qualifying questions and books a time on the business calendar. Only
@@ -44,10 +45,10 @@ Read before you ask anything, and never ask the user for an id.
 - `agents_list` shows the agents that exist. If one already does this job,
   offer to edit it (`agents_get`, then `agents_update`) instead of creating a
   second one.
-- A tool that answers 403 means either AI agents are not available on this
+- A tool that answers 403 means either Jayni Bots are not available on this
   account, or the connection lacks the access the step needs. Building needs
   Full access. Attaching channels and publishing need an account admin. A
-  connection made before AI agents were added must be reconnected to get them.
+  connection made before Jayni Bots were added must be reconnected to get them.
   Say which, and stop.
 
 ## 2. Interview the user
@@ -286,7 +287,15 @@ Name any channel that will be taken from another agent. Get an explicit yes.
 - To take a conversation over, `conversation_agent_pause` stops the agent on
   that one conversation and cancels the replies and follow-ups it had waiting.
   `conversation_agent_resume` hands it back, and `conversation_agent_get` shows
-  the current state. Neither sends anything.
+  the current state. Neither sends anything. Note that sending a direct or
+  scheduled SMS (`messages_v2_send` or `scheduled_messages_schedule_sms`) also
+  pauses the agent by default — pass `pauseAgent: false` on automated sends that
+  should let the agent keep answering.
+- `conversation_agent_resume` does not restart a session that has ended (such as
+  "escalated"). To reopen an escalated session back to active while keeping its
+  qualification answers, call `agent_sessions_continue` (optionally with an
+  `action` and `instruction`; this may send an SMS). To start a fresh session on
+  any other ended thread, call `agents_start_session`.
 - `agents_start_session` hands one existing conversation to a published agent
   (`conversationId` or `contactUuid`). The agent does not open a conversation,
   but when the newest message is a text from the contact that nobody answered,

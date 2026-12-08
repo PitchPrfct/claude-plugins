@@ -9,7 +9,7 @@ A campaign sends to a whole audience and costs credits per text. It is the right
 tool for anything beyond a handful of one-off messages. Never loop single sends
 instead. Tool names are the PitchPrfct MCP tools, possibly shown with a server
 prefix. Every message rule in the `compliant-sending` skill applies to each text
-a campaign sends. To have an AI agent answer the replies a campaign or
+a campaign sends. To have a Jayni Bot answer the replies a campaign or
 workflow gets, use the `agent-builder` skill.
 
 ## 1. Check readiness first (blocking)
@@ -34,9 +34,11 @@ missing, stop and say what it is:
 - **SMS campaign** (`type: "sms"`): one message to everyone. Needs `message` and,
   for a single sender, `phoneNumber` (E.164, an enabled number).
 - **Workflow campaign** (`type: "workflow"`): enrolls the audience in a
-  multi-step workflow (`workflowId`). Find it with `workflows_list` and check its
-  steps with `workflows_get`. For a few contacts, `workflows_enroll` or
-  `workflows_bulk_enroll` enroll them directly without a campaign.
+  multi-step workflow (`workflowId`), with optional `scheduledStart` and drip
+  pacing. Find the workflow with `workflows_list` and check its steps with
+  `workflows_get`. For immediate enrollment without a campaign or drip schedule,
+  use `workflows_enroll` (single) or `workflows_bulk_enroll` (up to 10,000
+  `contactUuids` per call).
 
 ### Building or changing a workflow
 
@@ -77,9 +79,12 @@ check is not on for this account yet: check the text yourself before you save.
   400 HIGH_RISK_CONTACTS. Remove those contacts and call again. Don't force them in.
   The response reports how many were added and how many were filtered (already
   enrolled, opted out…).
-- Watch for overlap. A contact already in an active workflow or campaign may get
-  two messages in one day. Check `campaigns_list` and `workflows_list_enrollments`
-  and ask the user how to handle duplicates.
+- Watch for overlap. Workflows default to `removeFromWorkflows: true`, which
+  removes enrolled contacts from any other active or paused workflows when they
+  enroll here (set `removeFromWorkflows: false` on the workflow if you want
+  contacts to stay in parallel workflows). Call `workflows_preview_enroll` first
+  (read-only) to inspect which other workflows would lose contacts and whether
+  any high-risk opt-outs are present, and confirm with the user before enrolling.
 
 ## 4. Create, pace and schedule
 
