@@ -68,7 +68,8 @@ went through.
   `ten_dlc_brands_resubmit`. Only the display name (DBA) can be renamed later,
   with `ten_dlc_brands_update_dba`. The EIN and legal name cannot.
 - **Vetting** raises the brand's daily carrier cap. `ten_dlc_brands_request_vetting`
-  (STANDARD or ENHANCED) is a paid order, so confirm the cost with the user first.
+  with `vettingClass` `STANDARD` is a paid order, so confirm the cost with the user
+  first. `ENHANCED` is not available and is refused before any payment.
   `ten_dlc_brands_get_vetting_history` shows past scores.
   `ten_dlc_brands_get_capabilities` shows per-carrier limits.
 
