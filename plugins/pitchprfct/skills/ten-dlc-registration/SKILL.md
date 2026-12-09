@@ -91,6 +91,12 @@ went through.
   reaches the carrier. `ten_dlc_campaigns_edit` changes it while it is in review.
   A declined campaign can be fixed and sent again with `ten_dlc_campaigns_resubmit`.
   `ten_dlc_campaigns_remove` deletes one. Deleting is irreversible, so confirm first.
+- Age-restricted (age-gated) campaigns (21+ products, alcohol, tobacco, cannabis,
+  firearms, gambling, etc.) are not supported on PitchPrfct. Passing `ageGated: true`
+  to `ten_dlc_campaigns_create`, `ten_dlc_campaigns_edit`, or
+  `ten_dlc_campaigns_resubmit` is rejected with HTTP 400
+  ("age_gated_content_unsupported"). Tell the user clearly and do not retry with
+  altered flags to work around the policy.
 - `ten_dlc_campaigns_get` reads one campaign by its internal id.
 
 ## Step 3: attach phone numbers

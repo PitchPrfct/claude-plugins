@@ -30,6 +30,9 @@ server prefix, for example `mcp__pitchprfct__messages_v2_send`.
 - Look the contact up first (`contacts_list` with the phone number, or
   `contacts_get`). An opted-out contact is refused with 400. Don't retry.
   Don't look for another route to reach them.
+- A number PitchPrfct has blocked for every account is refused with 400 and
+  `errorCode` "platform_blocked". Don't retry and don't try another sender. It
+  is not the account's blocked list, and no API call or tool lifts it.
 - `contact_opt_outs_list` lists who has opted out. Treat that list as final.
 - To configure additional inbound auto opt-out keywords or phrases beyond STOP,
   UNSUBSCRIBE, CANCEL, END, and OPTOUT, use `opt_out_phrases_list`,

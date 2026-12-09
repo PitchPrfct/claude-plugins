@@ -92,7 +92,7 @@ Every REST error under `/api/v1/*` and `/api/v2/*` returns an `x-request-id` hea
 
 | Status | Meaning | Action |
 | --- | --- | --- |
-| `400` | Validation error (`message` lists failing fields) | Fix the arguments; never retry unchanged. |
+| `400` | Validation error (`message` lists failing fields), or a send to a number PitchPrfct has blocked for every account (`errorCode` "platform_blocked") | Fix the arguments; never retry unchanged. On "platform_blocked" do not retry: it is not the account's blocked list, and no API call or tool lifts it. |
 | `401` | Missing, invalid, revoked, or expired credential | Refresh OAuth token or verify `x-api-key` header and surface (`sk_` vs `osk_`). Do not loop retries. |
 | `402` | Insufficient credits or spend cap reached | Inspect balance via `credits_balance_api_get_balance`. Do not retry until credits or spend cap are replenished. |
 | `403` | Missing scope, explicit-only money scope, inactive subscription, or org-billed account | Read `errorCode` ("missing_scope", "scope_must_be_explicit", "subscription_required", "billed_by_organisation") and resolve permissions or billing first. |
