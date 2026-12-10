@@ -187,6 +187,20 @@ draft: nothing texts anybody yet. Read these back to the user:
   that is not connected or no channel yet. Each gap says how it is closed in
   `fixWith` (a tool and its field, or a person in the app at `appUrl`).
 
+Leave `avatar` out unless the user asks for a look: the agent then gets a face
+no other agent on the account has. It is only how the agent looks in the app;
+contacts never see it. When the user does ask, send `shape`, `gradient` and
+`eyes` together, each a name from `agents_get_build_guide`. It can be changed
+later with `agents_update` and needs no publish.
+
+`agents_assign_avatars` gives a face to every agent on the account that has
+chosen none, for example agents made before faces existed, which all show the
+same default one. It takes no arguments. An agent that chose a face keeps it,
+archived agents are not changed, and the result lists each agent that got a
+face. Use it when the user asks to tell their agents apart. To change the face
+of one agent, including one that already has a face, use `agents_update` with
+`avatar`.
+
 To change a draft later, send only the fields that change to `agents_update`.
 A list replaces the whole list, so send every question, not only the new one,
 and keep each question's `id`. `changedFields` says what the call changed, and
@@ -233,7 +247,10 @@ restates a setting, invents a fact or misses a step, fix the instructions or
 questions with `agents_update`, reset and test again. A draft that cannot run
 yet is refused with 409 AGENT_NOT_READY, and `gaps` names what is missing. A
 null reply with `skippedReason` means a rule stopped the agent, for example
-because that contact opted out; pick another contact.
+because that contact opted out; pick another contact. A message refused with
+403 ORGANISATION_SUSPENDED means the organization that owns the account is
+suspended: no agent runs until it is restored, and adding credits does not
+change it. Stop testing and tell the user.
 
 ## 8. Confirm before go-live
 
