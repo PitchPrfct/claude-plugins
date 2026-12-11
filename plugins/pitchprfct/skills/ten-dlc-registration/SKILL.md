@@ -34,11 +34,13 @@ went through.
 
 - **Guided auto-flow (recommended for new businesses without a compliant
   website):** `ten_dlc_generations_create` with the business details starts a
-  run. `ten_dlc_generations_set_domain` secures a domain and builds the
-  compliance website. That step can cost money, so get the user's explicit
-  approval first. `ten_dlc_generations_get_for_user` follows progress,
+  run. `ten_dlc_generations_check_site_address` suggests the website address
+  (a free subdomain of our platform domain) and checks one the user prefers;
+  `ten_dlc_generations_claim_site_address` claims it and builds the compliance
+  website. The address is free, but it cannot be changed afterwards, so confirm
+  it with the user first. `ten_dlc_generations_get_for_user` follows progress,
   `ten_dlc_generations_retry` resumes a failed run, and
-  `ten_dlc_generations_remove` deletes one before a domain is bought.
+  `ten_dlc_generations_remove` deletes one before a site address is claimed.
 - **Direct registration** (the business already has a compliant website): the
   steps below.
 
@@ -117,6 +119,6 @@ went through.
 ## Never
 
 - Guess or "clean up" a legal name or EIN, or invent opt-in evidence.
-- Order vetting or a domain without the user's explicit approval.
+- Order vetting or claim a site address without the user's explicit approval.
 - Tell the user a brand or campaign is approved before a tool shows it.
 - Name the messaging provider. Say "the carrier".
