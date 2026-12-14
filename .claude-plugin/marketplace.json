@@ -9,7 +9,7 @@
     {
       "name": "pitchprfct",
       "source": "./plugins/pitchprfct",
-      "description": "Run compliant SMS outreach from Claude: contacts, messages, campaigns, workflows and 10DLC registration on your PitchPrfct account."
+      "description": "Run compliant SMS outreach and AI booking agents from Claude: contacts, messages, campaigns, workflows, Jayni Bots, and 10DLC registration on your PitchPrfct account."
     }
   ]
 }

@@ -6,12 +6,12 @@ description: Use when the user wants a Jayni Bot (an AI agent) on PitchPrfct tha
 # Agent builder
 
 A Jayni Bot texts real contacts without a person typing. In the API and the MCP
-tools a Jayni Bot is called an agent. Once it is published
-and has a channel (a phone number, a workflow or an SMS campaign), it answers
-the contacts who text that number or reply to that workflow or campaign: it
-asks its qualifying questions and books a time on the business calendar. Only
-appointment-booking agents can be built today. If the user wants another kind,
-say so plainly.
+tools a Jayni Bot is called an agent. Once it is published and either has a
+channel (a phone number, a workflow or an SMS campaign) or is set as the account
+Main bot, it answers the contacts who text that number, reply to that workflow
+or campaign, or send any unclaimed new text: it asks its qualifying questions
+and books a time on the business calendar. Only appointment-booking agents can
+be built today. If the user wants another kind, say so plainly.
 
 An agent never sends the first text of a conversation. A campaign, a workflow or
 the contact does that (see the `campaign-setup` skill), and the agent picks up
@@ -29,11 +29,13 @@ text for every account and always matches the tools you have.
 Read before you ask anything, and never ask the user for an id.
 
 - `agents_get_setup_options` shows which calendars are connected, the active
-  Calendly event types, the phone numbers, workflows and SMS campaigns an agent
-  can answer on with the agent that holds each today, the suggested time zones,
-  the reply languages and the limit of every field. Its `summary` says it in
-  one line you can read to the user. A list named in `unavailable` could not be
-  read: treat it as unknown, not empty, and call again.
+  reusable Calendar Event Types (`calendarEventTypes`, also manageable via
+  `calendar_event_types_list`), the active Calendly event types, the phone
+  numbers, workflows and SMS campaigns an agent can answer on with the agent
+  that holds each today, the suggested time zones, the reply languages and the
+  limit of every field. Its `summary` says it in one line you can read to the
+  user. A list named in `unavailable` could not be read: treat it as unknown,
+  not empty, and call again.
 - A calendar is connected by a person in the app, never through a tool. When
   none is connected, give the user the `connectCalendarUrl` link and carry on
   with the draft: the agent can be built now but not published until a calendar
@@ -42,9 +44,15 @@ Read before you ask anything, and never ask the user for an id.
   (`phone_numbers_list` shows every number with its details). A number also
   needs an approved 10DLC campaign for its texts to deliver; for a gap, use the
   `ten-dlc-registration` skill.
-- `agents_list` shows the agents that exist. If one already does this job,
-  offer to edit it (`agents_get`, then `agents_update`) instead of creating a
-  second one.
+- `agents_list` shows the agents that exist, and `agent_settings_get` shows the
+  current Main bot (`defaultAgentId`, `defaultEnabled`) and pause-all switch
+  (`agentsPaused`). If a bot already does this job, offer to edit it
+  (`agents_get`, then `agents_update`) or copy it (`agents_duplicate`) instead
+  of creating a second one from scratch.
+- `agents_get_tool_catalog` lists the built-in CRM and automation tools a
+  booking agent can call during conversations or on silent follow-up wrap-up
+  turns (updating contacts and custom fields, tags, notes, pipelines, workflows,
+  scheduled SMS), which can be configured via `toolBindings`.
 - A tool that answers 403 means either Jayni Bots are not available on this
   account, or the connection lacks the access the step needs. Building needs
   Full access. Attaching channels and publishing need an account admin. A
@@ -72,17 +80,30 @@ it helps the user choose.
    books everyone who is interested. Ask about follow-ups too: a nudge goes out
    only about a question still unanswered, and stops as soon as the contact
    replies. A sensible default is one nudge after 30 minutes.
-4. **Calendar.** Google Calendar or Calendly. Offer the connected one first. A
-   Calendly agent books exactly one event type, so ask which, by name.
+4. **Calendar.** Attach one or more reusable PitchPrfct Calendar Event Types
+   (`eventTypes`, discoverable via `agents_get_setup_options` or
+   `calendar_event_types_list`), or pick a single calendar directly (Google
+   Calendar or Calendly — offer the connected one first; a single-event Calendly
+   agent books one Calendly event type, so ask which by name). When attaching
+   two or more reusable Calendar Event Types, ask how the agent should pick
+   between them (`eventTypeSelectionMode`): Smart mode ("smart", the default,
+   which matches each event type's name and details automatically) or Custom
+   instructions ("instructions", paired with `eventTypeSelectionInstructions`).
 5. **Hours.** The days and hours appointments can be booked, and the business
    time zone. Offer the presets of the build guide, Monday to Friday: business
    hours 9:00–17:00 (the usual choice), extended 8:00–20:00, mornings
-   8:00–12:00, afternoons 12:00–18:00. Take the time zone from the account and
-   ask only when it has none. A wrong time zone offers times at the wrong hour.
-6. **Channels.** Which numbers, workflows or SMS campaigns the agent answers
-   on. Offer the ones from `agents_get_setup_options` by name, and mark each one
-   another agent already holds (`usedByAgent`): a channel belongs to one agent
-   at a time, so tell the user before you plan to move one.
+   8:00–12:00, afternoons 12:00–18:00. Confirm the business time zone with the
+   user (`defaultTimezone` in `agents_get_setup_options` is inferred from the
+   account when available and otherwise falls back to `"America/New_York"`). A
+   wrong time zone offers times at the wrong hour.
+6. **Channels.** Ask whether this bot should answer **all new texts** as the
+   account Main bot (`makeMainBot: true` on `agents_publish` with zero specific
+   channels) or **specific channels only** (phone numbers, workflows or SMS
+   campaigns). Offer the ones from `agents_get_setup_options` by name, and mark
+   each one another agent already holds (`usedByAgent`): a channel belongs to
+   one agent at a time, so tell the user before you plan to move one. Note that
+   a published bot with `enabled: false` still holds its assigned channels so
+   the Main bot does not claim them.
 7. **Engagement.** Whether the agent answers every new contact, or only when
    the first message reads as positive. Always ask; never assume. Positive-only
    leaves neutral and negative first messages to a person. Once a conversation
@@ -121,8 +142,15 @@ Write these yourself from the answers. Don't ask the user to write them.
 - **Questions** (`qualifyingQuestions`): each short and answerable in one text,
   in asking order. Set `required` only for a deal-breaker, put the rule in
   `qualificationCriteria` (leave it out when any answer qualifies), and set
-  `followUpEnabled` only when follow-ups are on (`followUp`). Don't ask for
-  what a booking already collects, such as the name or the time.
+  `followUpEnabled` (defaults to `true` on new questions when `followUp` is on)
+  on every question the bot should nudge about. Don't ask for what a booking
+  already collects, such as the name or the time.
+- **Appointment reminders & unresponsive leads:** On Google Calendar, if the
+  user wants appointment reminders (up to 3 per booking, 5 minutes to 14 days
+  before, within `replyHours`), or wants the bot to run a silent wrap-up action
+  (tag, pipeline move, workflow enrollment — no SMS sent) when follow-ups run
+  out, describe that in `instructions` and ensure the needed tools are enabled
+  in `toolBindings` (with `enabledForAutonomous` for silent wrap-up tools).
 
 Leave these out of the instructions, because the platform or another field
 already handles them, and a second copy can contradict the real setting:
@@ -166,10 +194,13 @@ nothing.
 Once the user agrees, pass `createArguments` from the preview to
 `agents_create` unchanged. (Without a preview, `agents_create` needs only
 `name`, and takes `persona`, `tone`, `instructions`, `qualifyingQuestions`,
-`calendarProvider`, `calendlyEventTypeId`, `appointmentTitle`,
-`durationMinutes`, `bookingHours` with `start`, `end`, `days` and `timezone`,
-`followUp` and `requirePositiveSentiment` in the same call.) The result is a
-draft: nothing texts anybody yet. Read these back to the user:
+`calendarProvider`, `calendlyEventTypeId`, `googleCalendarId`, `eventTypes`,
+`eventTypeSelectionMode`, `eventTypeSelectionInstructions`, `appointmentTitle`,
+`appointmentDescription`, `durationMinutes`, `lookAheadDays`, `maxSlotsToOffer`,
+`minimumNoticeMinutes`, `bookingHours` with `start`, `end`, `days` and
+`timezone`, `followUp`, `requirePositiveSentiment`, `humanPacing`, `replyHours`,
+and `toolBindings` in the same call.) The result is a draft: nothing texts
+anybody yet. Read these back to the user:
 
 - `summary.headline`: what happened and where the agent stands, in a sentence
   ("Created … as a draft. It is not published and answers nobody yet."). Say
@@ -201,26 +232,34 @@ face. Use it when the user asks to tell their agents apart. To change the face
 of one agent, including one that already has a face, use `agents_update` with
 `avatar`.
 
-To change a draft later, send only the fields that change to `agents_update`.
-A list replaces the whole list, so send every question, not only the new one,
-and keep each question's `id`. `changedFields` says what the call changed, and
-`summary.headline` says which of the changes apply at once and which take
-effect after a publish. Tell the user that, in those words.
+To change a draft later, send only the fields that change to `agents_update`
+(pass `expectedDraftId` from `agents_get` to guard against concurrent edits or
+publishes — if the draft moved, it refuses with 409 DRAFT_CONFLICT). A list
+(`qualifyingQuestions`, `eventTypes`, `knowledgeCollectionIds`, `toolBindings`)
+replaces the whole list, so send every item you want to keep, and preserve each
+question's `id`. `changedFields` says what the call changed, and
+`summary.headline` says which of the changes apply at once and which take effect
+after a publish. Tell the user that, in those words.
 
 ## 6. Add knowledge (optional)
 
 When the agent should answer from a price list, an FAQ or a policy, put it in
 a knowledge collection rather than in the instructions.
 
-- `agent_knowledge_create_collection` makes a collection for this agent, and
-  `agent_knowledge_create_source` adds content to it: plain text (`content`),
-  question-and-answer pairs (`pairs`) or a table (`columns` and `rows`), picked
-  with `type`. Files are uploaded in the app.
+- `agent_knowledge_create_collection` makes a collection for this agent
+  (`agent_knowledge_update_collection` renames or updates its description), and
+  `agent_knowledge_create_source` adds content to it: plain text (`content`, up
+  to 200,000 characters), question-and-answer pairs (`pairs`, up to 500 pairs)
+  or a table (`columns` and `rows`, up to 50 columns, 5,000 rows, 2 MB total
+  text), picked with `type`. Files are uploaded in the app or via the REST-only
+  multipart upload/replace endpoints (not exposed over MCP).
 - Each source is indexed before the call answers. A status of ready means the
   agent can find it; failed means it was saved but not indexed, and `error`
-  says why. `agent_knowledge_update_source` corrects a source,
-  `agent_knowledge_list_collections` and `agent_knowledge_list_sources` show
-  what exists.
+  says why (`agent_knowledge_reindex_source` retries indexing).
+  `agent_knowledge_get_source` reads one source's full content back,
+  `agent_knowledge_update_source` corrects a source, and
+  `agent_knowledge_list_collections` / `agent_knowledge_list_sources` show what
+  exists.
 - An agent searches every collection it owns unless its
   `knowledgeCollectionIds` names a list. When the result says
   `publishRequired`, the new collection reaches contacts after the next
@@ -233,13 +272,18 @@ Only store content the user supplied.
 
 ## 7. Test it
 
-`agent_test_sessions_create` opens a test conversation with the draft, played
-as one of the account's contacts (`contactUuid`, from `contacts_list`; ask the
-user which contact to use). `agent_test_sessions_send` sends one message as
-that contact would text it and returns the agent's reply.
-`agent_test_sessions_reset` starts over and returns a new id to use. Tell the
-user plainly before you start: each test message spends credits like a live
-reply, and no SMS is sent, so the contact receives nothing.
+`agent_test_sessions_create` opens a test conversation with the draft (pass
+`useDraft: false` to test the published version, or `includeHistory: true` to
+load the contact's real conversation history first; opening a test closes any
+prior active test session for that agent), played as one of the account's
+contacts (`contactUuid`, from `contacts_list`; ask the user which contact to
+use). `agent_test_sessions_send` sends one message — either as `"contact"`
+(default: runs the bot and spends AI credits, limited to 60 a minute) or as
+`"user"` (records a simulated human teammate reply with no bot run and zero
+credit cost). `agent_test_sessions_reset` starts over and returns a new id to
+use. Tell the user plainly before you start: each contact test message spends
+AI credits like a live reply, and no SMS is sent, so the contact receives
+nothing.
 
 Play a short conversation: an interested reply, an answer that fails a rule, a
 question about price, a "not now". Show the user the replies. If the agent
@@ -265,54 +309,93 @@ Name any channel that will be taken from another agent. Get an explicit yes.
 
 ## 9. Attach channels, then publish
 
-- `agents_set_channels` first: a channel is one of the things publishing
-  checks. Each list you send (`phoneNumberIds`, `workflowIds`, `campaignIds`)
-  replaces that kind of channel, a list you leave out is kept. A channel
-  another agent holds is refused with 409 CHANNEL_CONFLICT and the list of who
-  holds what. Send `takeOver` only after the user agreed to move it.
-- `agents_publish` then publishes the draft. If it answers 409
+- Check channels with `agents_get_channels` and dry-run conflicts with
+  `agents_preview_channels` before calling `agents_set_channels` (a channel is
+  one of the things publishing checks unless publishing with `makeMainBot: true`
+  as the account Main bot). Each list you send (`phoneNumberIds`, `workflowIds`,
+  `campaignIds`) replaces that kind of channel, a list you leave out is kept. A
+  channel another agent holds is refused with 409 CHANNEL_CONFLICT and the list
+  of who holds what. Send `takeOver` only after the user agreed to move it.
+- `agents_publish` then publishes the draft (pass `makeMainBot: true` to publish
+  directly as the Main bot with zero specific channels). If it answers 409
   AGENT_NOT_READY, nothing was published: `gaps` lists what is missing and how
   each is closed. Fix each gap (a calendar is connected in the app at
-  `connectCalendarUrl`) and publish again. 409 DRAFT_CONFLICT means the draft changed meanwhile, so
-  read the agent again; 409 ROLLOUT_CONFLICT means an earlier publish is still
-  being applied, so publish again in a moment.
+  `connectCalendarUrl`) and publish again. 409 DRAFT_CONFLICT means the draft
+  changed meanwhile, so read the agent again; 409 ROLLOUT_CONFLICT means an
+  earlier publish is still being applied, so poll `agents_get_rollout` (or retry
+  a failed rollout with `agents_retry_rollout`) and publish again once clear.
 - Both calls answer with `summary.headline`: after the channels, whether the
   agent answers there yet; after the publish, that it now answers new
-  conversations and on how many channels. Read it to the user.
+  conversations and on how many channels (or as Main bot). Read it to the user.
 - The agent is live when `answering` is true in `agents_get`: published,
-  switched on and attached to at least one channel. Say it is live only then.
-- Later edits change the draft. A live agent keeps answering with its
-  published version until `agents_publish` runs again; `enabled`, the reply
-  hours, the name and the channels apply at once. Conversations in progress
-  finish on the version they started with unless `applyToLiveSessions` is sent.
-- `agents_list_versions` and `agents_restore_version` bring an older version
-  back into the draft. `agents_archive` retires an agent and frees its
+  switched on, and either attached to at least one channel or set as the Main
+  bot (`isMainBot: true`). Say it is live only then.
+- Later edits change the draft. A live agent keeps answering with its published
+  version until `agents_publish` runs again. Ten fields apply at once without
+  republishing: `name`, `description`, `avatar`, `timezone`,
+  `requirePositiveSentiment`, `enabled`, `humanPacing`, `replyHours`,
+  `idleExpiryDays`, and `idleExpiryTag` (plus channels via `agents_set_channels`
+  and Main bot / pause-all via `agent_settings_update`). Every other field
+  (persona, tone, language, instructions, questions, follow-ups, calendar,
+  booking settings, hand-off, `toolBindings`, `knowledgeCollectionIds`) takes
+  effect after `agents_publish`. Conversations in progress finish on the version
+  they started with unless `applyToLiveSessions` is sent (track progress with
+  `agents_get_rollout`).
+- `agents_list_versions`, `agents_get_version` (inspect a historical version's
+  full configuration snapshot) and `agents_restore_version` bring an older
+  version back into the draft. `agents_archive` retires an agent and frees its
   channels; confirm first.
-- `agent_settings_update` holds two account-wide switches: the default agent
-  for conversations no channel routes, and pause-all (`agentsPaused`), which
-  stops every agent at once. Change either only when the user asks.
+- `agent_settings_get` and `agent_settings_update` manage two account-wide
+  switches: the Main bot (`defaultAgentId` / `defaultEnabled`) for new
+  conversations no channel routes, and pause-all (`agentsPaused`), which stops
+  every agent at once. Change either only when the user asks.
 
 ## 10. After go-live
 
 - `agent_sessions_list` shows the conversations an agent handled. Filter with
-  `agentId`, `status` or `needsAttention`. `agent_sessions_get` gives one, with
-  why it escalated or ended, its outcome and the answers to the questions.
-  `conversations_get_messages` reads the texts.
-- A session that needs attention is waiting on a person. Tell the user which
-  contact and why. Once someone has dealt with it,
-  `agent_sessions_acknowledge` clears the flag.
-- To take a conversation over, `conversation_agent_pause` stops the agent on
-  that one conversation and cancels the replies and follow-ups it had waiting.
-  `conversation_agent_resume` hands it back, and `conversation_agent_get` shows
-  the current state. Neither sends anything. Note that sending a direct or
+  `agentId`, `status`, `needsAttention`, `search` (contact name or phone) or
+  `outcomeId` (note `totalCapped` when matching sessions exceed 10,000).
+  `agent_sessions_get` gives one, with why it escalated or ended, its outcome,
+  its qualification answers, any waiting `heldReply`, and any
+  `pendingReminders`. `conversations_get_messages` reads the texts.
+- **Bot wins feed:** `agent_sessions_list_wins` shows recent 7-day completed
+  positive outcomes; acknowledge one with `agent_sessions_acknowledge_win` or
+  clear all with `agent_sessions_acknowledge_all_wins`.
+- **Human pacing held replies & appointment reminders:** With `humanPacing` on
+  (default), replies wait 2–8 minutes (2 minutes when the contact is actively
+  texting) before sending. Edit a waiting reply with
+  `agent_sessions_edit_held_reply`, send it immediately with
+  `agent_sessions_send_held_reply`, or cancel it with
+  `agent_sessions_cancel_held_reply` (409 HELD_REPLY_LOCKED if a booking or
+  external write already ran). For scheduled Google Calendar appointment
+  reminders, edit with `agent_sessions_edit_reminder`, send now with
+  `agent_sessions_send_reminder`, or cancel with
+  `agent_sessions_cancel_reminder`.
+- A session that needs attention is waiting on a person (including hitting the
+  fixed 20-turn limit). Tell the user which contact and why. Once someone has
+  dealt with it, `agent_sessions_acknowledge` clears the flag, or
+  `agent_sessions_takeover` acknowledges the alert and pauses the conversation
+  atomically in one call.
+- To pause or resume a conversation, `conversation_agent_pause` stops the agent
+  on that thread and cancels waiting replies and follow-ups;
+  `conversation_agent_resume` hands it back; `conversation_agent_get` shows both
+  the rolled-up state and the per-sending-number `numberStatuses` breakdown on
+  multi-number threads. To pause or resume a single session
+  directly (including resuming a "paused_no_credits" session after AI credits
+  are topped up — note AI-credit top-ups also auto-resume paused sessions), use
+  `agent_sessions_pause` and `agent_sessions_resume`. Sending a direct or
   scheduled SMS (`messages_v2_send` or `scheduled_messages_schedule_sms`) also
-  pauses the agent by default — pass `pauseAgent: false` on automated sends that
-  should let the agent keep answering.
+  pauses the agent and auto-acknowledges open alerts on that number by default —
+  pass `pauseAgent: false` on automated sends that should let the agent keep
+  answering.
 - `conversation_agent_resume` does not restart a session that has ended (such as
   "escalated"). To reopen an escalated session back to active while keeping its
-  qualification answers, call `agent_sessions_continue` (optionally with an
-  `action` and `instruction`; this may send an SMS). To start a fresh session on
-  any other ended thread, call `agents_start_session`.
+  qualification answers, call `agent_sessions_continue` (requires
+  `agents:publish`; may send an SMS) with an optional `action`:
+  `"skip_to_booking"` (default for booking agents), `"continue_qualifying"`,
+  `"continue"`, `"follow_instruction"`, or `"instruct"` (plain-English coaching
+  in `instruction` that can also temporarily override follow-up timing). To
+  start a fresh session on any other ended thread, call `agents_start_session`.
 - `agents_start_session` hands one existing conversation to a published agent
   (`conversationId` or `contactUuid`). The agent does not open a conversation,
   but when the newest message is a text from the contact that nobody answered,
@@ -335,8 +418,9 @@ Name any channel that will be taken from another agent. Get an explicit yes.
 - Ask the advanced settings one by one. They are optional: one offer, once.
 - Publish an agent or attach a channel without the user's explicit yes to the
   full setup.
-- Say an agent is live before `agents_publish` succeeded and a channel is
-  attached, or say a calendar is connected when the tools don't show it.
+- Say an agent is live before `agents_publish` succeeded and either a channel
+  is attached or it is the Main bot (`isMainBot: true`), or say a calendar is
+  connected when the tools don't show it.
 - Invent business facts: prices, addresses, hours, guarantees, staff names or
   policies.
 - Put opt-out wording, quiet hours or other compliance rules into the
