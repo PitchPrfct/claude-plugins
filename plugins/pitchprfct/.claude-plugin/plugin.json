@@ -1,7 +1,7 @@
 {
   "name": "pitchprfct",
   "displayName": "PitchPrfct",
-  "version": "0.1.45",
+  "version": "0.1.49",
   "description": "Connect Claude to your PitchPrfct account: manage contacts, send compliant SMS, run campaigns and workflows, build and operate Jayni Bots (AI booking agents), and register for 10DLC. Sign in with OAuth; no API key to paste.",
   "author": {
     "name": "PitchPrfct",

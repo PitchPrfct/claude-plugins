@@ -51,7 +51,24 @@ missing, stop and say what it is:
   published workflow can start texting contacts at once, so confirm with the
   user first.
 - `workflows_pause` stops a published workflow. `workflows_resume` starts a
-  paused one again. Both finish in the background.
+  paused one again. Both finish in the background. Before a resume, read
+  `workflows_get_carrier_blocks`: a text step a carrier blocked or filtered is
+  sent again as it is unless you change its message first.
+- `workflows_clone` makes a draft copy in the same account. The copy has no
+  sending numbers, and the copy of a tag-triggered workflow needs another
+  trigger before it can be published.
+- To put a picture in a text step, call `media_import` with the image's https
+  URL and put the entry it answers, unchanged, into `media` on the step's
+  variant. A step accepts no other URL. Needs the "messages:write" or the
+  "workflows:write" scope and picture messaging enabled for the account.
+- `workflows_get_step_counts` says how many contacts are on each step,
+  `workflows_list_step_enrollments` lists them, and
+  `workflows_clear_step_enrollments` takes every contact on one step out of
+  the workflow. Clearing cannot be undone, so confirm with the user first.
+- Before taking a number out of a pool, `workflows_preview_number_removal`
+  says how many contacts send from it and where they would move.
+  `workflows_list_campaigns` lists the campaigns that use a workflow; it
+  cannot be deleted while one does.
 
 ### First-message wording
 
